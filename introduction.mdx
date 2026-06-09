@@ -1,0 +1,60 @@
+---
+title: "GastroMóvil: Food Delivery Platform for Django"
+sidebarTitle: "Introduction"
+description: "GastroMóvil is a Django-based food delivery platform with multi-role user management, real-time WebSocket notifications, an AI chatbot, and a JWT-secured REST API."
+---
+
+GastroMóvil is a full-stack food delivery web application built on **Django 6.0** and **Django Channels 4.3**, designed to connect hungry customers with local restaurants and the delivery drivers who serve them. The project runs entirely under ASGI via the **Daphne** server, enabling persistent WebSocket connections alongside standard HTTP — a requirement for its real-time order-tracking and driver-dispatch features. It ships with a LangChain + Groq AI chatbot, Google OAuth social login, Cloudinary-backed media storage, Resend transactional email, and a JWT-secured REST API — all production-ready and pre-configured for one-click deployment to **Railway**.
+
+## User Roles
+
+GastroMóvil is built around three distinct user roles, each with its own dashboard and permission set:
+
+| Role | Spanish key | Responsibilities |
+|---|---|---|
+| Customer | `cliente` | Browses restaurants, adds items to cart, places and tracks orders |
+| Restaurant owner | `restaurante` | Manages the restaurant profile, menu categories, and products; monitors incoming orders |
+| Delivery driver | `repartidor` | Receives real-time dispatch notifications via WebSocket and updates delivery status |
+
+## Key Technical Features
+
+- **ASGI + Daphne** — `gastromovil.asgi:application` routes both HTTP and WebSocket traffic through a single `ProtocolTypeRouter`.
+- **Django Channels 4.3** — WebSocket consumers in the `pedidos` and `repartidores` apps push order-status events to connected clients without polling.
+- **Django REST Framework 3.17 + SimpleJWT 5.5** — A token-based REST API issues short-lived Bearer tokens (60-minute access window) for programmatic access to orders, products, categories, and restaurants.
+- **LangChain-Core + LangChain-Groq** — The `chatbot` app integrates a Groq-powered LLM assistant accessible through the `/api/` chatbot routes.
+- **Google OAuth via django-allauth 65.15** — Customers can sign in with their Google account; a custom `CustomSocialAccountAdapter` handles role assignment on first login.
+- **Cloudinary** — All user-uploaded media (product images, restaurant logos) is stored in Cloudinary (`cloudinary_storage.storage.MediaCloudinaryStorage`).
+- **WhiteNoise 6.12** — Static assets are served directly by WhiteNoise middleware without a separate CDN.
+- **MySQL + PyMySQL** — The database engine is MySQL, accessed through PyMySQL shimmed as MySQLdb. SSL can be toggled on or off via an environment variable.
+- **Tailwind CSS via django-tailwind 4.4** — Styles are compiled with the `tailwind build` management command; the `theme` app holds the Tailwind configuration.
+- **Jazzmin admin** — The Django admin interface uses Jazzmin for an enhanced UI, branded as *GastroWeb Admin*.
+- **Resend 2.30** — Transactional emails (verification codes, password recovery) are sent through the Resend API.
+- **Railway deployment** — `railway.toml` and `railway.json` provide Nixpacks build and start commands ready for Railway's CI/CD.
+
+## Application Architecture
+
+GastroMóvil is organized into focused Django apps, each owning its models, views, URLs, and templates:
+
+| App | Purpose |
+|---|---|
+| `core` | Homepage, registration, admin panel, order history, shared views |
+| `usuarios` | Custom `Usuario` model, email/password auth, Google OAuth adapter, email verification |
+| `restaurantes` | Restaurant and product management, categories, menu views, REST endpoints |
+| `carrito` | Shopping cart session logic and context processor |
+| `pedidos` | Order creation, status management, WebSocket consumers for real-time updates |
+| `repartidores` | Driver profiles, assignment logic, WebSocket consumers for dispatch |
+| `chatbot` | LangChain + Groq AI assistant, chat history, REST endpoint |
+| `contacto` | Contact form submission and email routing |
+
+The ASGI entry point (`gastromovil/asgi.py`) composes the WebSocket URL patterns from `pedidos.routing` and `repartidores.routing` behind an `AuthMiddlewareStack`, ensuring only authenticated sessions can open WebSocket connections.
+
+## Explore the Docs
+
+<CardGroup cols={2}>
+  <Card title="Quickstart" icon="bolt" href="/quickstart">
+    Clone the repo, configure environment variables, and start the Daphne ASGI server locally in under 10 minutes.
+  </Card>
+  <Card title="Deployment" icon="rocket" href="/deployment">
+    Deploy GastroMóvil to Railway with Nixpacks, a managed MySQL database, Cloudinary media, and Resend email.
+  </Card>
+</CardGroup>

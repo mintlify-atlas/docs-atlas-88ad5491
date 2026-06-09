@@ -1,0 +1,105 @@
+{
+  "projectType": "saas",
+  "projectName": "GastroMóvil",
+  "projectDescription": "A full-stack food delivery web application built with Django, featuring multi-role user management (clients, restaurants, delivery drivers), real-time order tracking via WebSockets, an AI-powered chatbot, and a REST API for restaurant and order management.",
+  "theme": "almond",
+  "primaryColor": "#E03B2F",
+  "lightColor": "#F9E8E7",
+  "darkColor": "#7A1A13",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Getting Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "deployment"
+            ]
+          },
+          {
+            "group": "Core Features",
+            "pages": [
+              "features/user-roles",
+              "features/restaurants",
+              "features/ordering",
+              "features/delivery-tracking",
+              "features/chatbot"
+            ]
+          },
+          {
+            "group": "Configuration",
+            "pages": [
+              "configuration/environment-variables",
+              "configuration/database",
+              "configuration/email-and-notifications",
+              "configuration/media-storage"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Authentication",
+            "pages": [
+              "api/authentication"
+            ]
+          },
+          {
+            "group": "Endpoints",
+            "pages": [
+              "api/restaurants",
+              "api/products",
+              "api/orders",
+              "api/users",
+              "api/chatbot"
+            ]
+          },
+          {
+            "group": "Real-Time",
+            "pages": [
+              "api/websockets"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Multi-role user system: clients, restaurant owners, and delivery drivers",
+    "Session-based shopping cart with per-restaurant grouping",
+    "Real-time order status notifications via Django Channels WebSockets",
+    "Live delivery driver location tracking via WebSockets",
+    "AI chatbot powered by LangChain + Groq (Llama 3.3 70B) for menu recommendations",
+    "JWT and session-based REST API authentication",
+    "Google OAuth social login via django-allauth",
+    "Email verification and password recovery via Resend",
+    "Cloudinary-based media storage for restaurant and product images",
+    "Role-specific dashboards for superuser, restaurant owner, and delivery driver",
+    "Deployment-ready for Railway (Daphne ASGI server + MySQL)"
+  ],
+  "publicApiSurface": [
+    "POST /api/login/ — obtain JWT access + refresh tokens",
+    "POST /api/refresh/ — refresh JWT access token",
+    "GET /api/pedidos/ — list orders for the authenticated restaurant owner",
+    "GET /api/pedidos/activos/ — list active orders for the restaurant owner",
+    "POST /api/pedidos/<pk>/estado/ — update order status",
+    "GET /api/productos/ — list products for the authenticated restaurant",
+    "POST /api/productos/crear/ — create a new product",
+    "PUT /api/productos/<pk>/editar/ — edit a product",
+    "DELETE /api/productos/<pk>/eliminar/ — delete a product",
+    "GET /api/restaurantes/<pk>/ — retrieve restaurant details",
+    "PUT /api/restaurantes/<pk>/editar/ — update restaurant info",
+    "GET /api/categorias/ — list categories",
+    "POST /api/categorias/crear/ — create a category",
+    "PUT /api/categorias/<pk>/editar/ — edit a category",
+    "DELETE /api/categorias/<pk>/eliminar/ — delete a category",
+    "POST /api/chatbot/ — send a message to the AI chatbot",
+    "WebSocket ws://.../ws/pedidos/<tipo>/<sala_id>/ — real-time order notifications",
+    "WebSocket ws://.../ws/ubicacion/<repartidor_id>/ — live driver location updates"
+  ]
+}

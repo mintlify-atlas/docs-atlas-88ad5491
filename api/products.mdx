@@ -1,0 +1,278 @@
+---
+title: "Products API: CRUD Endpoints for Menu Items"
+sidebarTitle: "Products"
+description: "Create, list, update, and delete menu products. All endpoints require JWT or session authentication as the restaurant owner. Images are stored on Cloudinary."
+---
+
+The Products API exposes four endpoints that give a restaurant owner full control over their menu items. All endpoints are protected — the server verifies that the product belongs to a category that belongs to the authenticated user's restaurant (`categoria__restaurante__propietario=request.user`). Product images are stored on **Cloudinary** and are returned as absolute URLs. Use `multipart/form-data` when uploading images; use `application/json` for all other requests.
+
+<Note>
+  All four endpoints require authentication. Send a `Bearer` token in the `Authorization` header or maintain an active Django session. An unauthenticated request returns `401 Unauthorized`.
+</Note>
+
+---
+
+## List Products
+
+Returns all menu products belonging to the authenticated restaurant, across all categories.
+
+**`GET /api/productos/`**
+
+### Example Request
+
+```bash
+curl -s https://gastromovil.online/api/productos/ \
+  -H "Authorization: Bearer <access_token>"
+```
+
+### Response
+
+**`200 OK`** — array of product objects.
+
+<ResponseField name="id" type="integer">
+  Unique database identifier of the product.
+</ResponseField>
+
+<ResponseField name="nombre" type="string">
+  Display name of the product.
+</ResponseField>
+
+<ResponseField name="precio" type="string">
+  Unit price as a decimal string (e.g. `"12500.00"`).
+</ResponseField>
+
+<ResponseField name="descripcion" type="string">
+  Free-text description of the product.
+</ResponseField>
+
+<ResponseField name="disponible" type="boolean">
+  Whether the product is currently available for ordering.
+</ResponseField>
+
+<ResponseField name="imagen" type="string | null">
+  Absolute URL of the Cloudinary-hosted product image, or `null` if no image has been uploaded.
+</ResponseField>
+
+<ResponseField name="categoria_nombre" type="string">
+  Human-readable name of the category this product belongs to.
+</ResponseField>
+
+<ResponseField name="categoria_id" type="integer">
+  Foreign key of the category.
+</ResponseField>
+
+<ResponseField name="categoria_restaurante_id" type="integer">
+  Foreign key of the restaurant that owns the category.
+</ResponseField>
+
+```json
+[
+  {
+    "id": 14,
+    "nombre": "Burger Clásica",
+    "precio": "18500.00",
+    "descripcion": "Carne de res 200g, lechuga, tomate y salsa especial.",
+    "disponible": true,
+    "imagen": "https://res.cloudinary.com/demo/image/upload/v1/burger_clasica.png",
+    "categoria_nombre": "Burgers",
+    "categoria_id": 2,
+    "categoria_restaurante_id": 3
+  }
+]
+```
+
+---
+
+## Create a Product
+
+Creates a new product and associates it with one of the authenticated restaurant's categories. Send the request as `multipart/form-data` when including an image file.
+
+**`POST /api/productos/crear/`**
+
+### Request Body
+
+<ParamField body="nombre" type="string" required>
+  Display name of the product (max 200 characters).
+</ParamField>
+
+<ParamField body="precio" type="number" required>
+  Unit price as a decimal number (e.g. `18500.00`). Must be a valid decimal value.
+</ParamField>
+
+<ParamField body="descripcion" type="string">
+  Optional free-text description of the product.
+</ParamField>
+
+<ParamField body="disponible" type="boolean">
+  Whether the product is available for ordering. Defaults to `true`. Accepted string values: `"true"`, `"True"`, or the boolean `true`.
+</ParamField>
+
+<ParamField body="imagen" type="file">
+  Optional product image. Submit as a file field in a `multipart/form-data` request. Uploaded to Cloudinary automatically.
+</ParamField>
+
+<ParamField body="categoria" type="integer">
+  Primary key of the category this product belongs to. Must be a category owned by the authenticated restaurant. Omit to create a product with no category.
+</ParamField>
+
+### Example Request (JSON, no image)
+
+```bash
+curl -s -X POST https://gastromovil.online/api/productos/crear/ \
+  -H "Authorization: Bearer <access_token>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "nombre": "Burger Clásica",
+    "precio": 18500.00,
+    "descripcion": "Carne de res 200g, lechuga, tomate y salsa especial.",
+    "disponible": true,
+    "categoria": 2
+  }'
+```
+
+### Example Request (multipart, with image)
+
+```bash
+curl -s -X POST https://gastromovil.online/api/productos/crear/ \
+  -H "Authorization: Bearer <access_token>" \
+  -F "nombre=Burger Clásica" \
+  -F "precio=18500.00" \
+  -F "descripcion=Carne de res 200g, lechuga, tomate y salsa especial." \
+  -F "disponible=true" \
+  -F "categoria=2" \
+  -F "imagen=@/path/to/burger.png"
+```
+
+### Responses
+
+**`200 OK`** — product created successfully.
+
+```json
+{
+  "mensaje": "Producto creado",
+  "id": 14
+}
+```
+
+**`400 Bad Request`** — missing required fields or invalid price format.
+
+```json
+{
+  "error": "Nombre y precio son obligatorios"
+}
+```
+
+---
+
+## Update a Product
+
+Performs a partial update on an existing product. Only the fields included in the request body are changed.
+
+**`PUT /api/productos/<pk>/editar/`**
+
+### Path Parameters
+
+<ParamField path="pk" type="integer" required>
+  Primary key of the product to update. Must belong to a category of the authenticated user's restaurant.
+</ParamField>
+
+### Request Body
+
+All fields are optional — include only those you want to change.
+
+<ParamField body="nombre" type="string">
+  New display name (max 200 characters).
+</ParamField>
+
+<ParamField body="precio" type="number">
+  New unit price as a decimal value.
+</ParamField>
+
+<ParamField body="descripcion" type="string">
+  New description text.
+</ParamField>
+
+<ParamField body="disponible" type="boolean">
+  Pass `false` to hide the product from menus without deleting it.
+</ParamField>
+
+<ParamField body="imagen" type="file">
+  Replacement image file. Submit as `multipart/form-data`. Existing Cloudinary asset is replaced.
+</ParamField>
+
+<ParamField body="categoria" type="integer">
+  Primary key of the new category. Must belong to the authenticated user's restaurant.
+</ParamField>
+
+### Example Request
+
+```bash
+curl -s -X PUT https://gastromovil.online/api/productos/14/editar/ \
+  -H "Authorization: Bearer <access_token>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "precio": 19500.00,
+    "disponible": true
+  }'
+```
+
+### Responses
+
+**`200 OK`**
+
+```json
+{
+  "mensaje": "Producto actualizado"
+}
+```
+
+**`404 Not Found`** — product does not exist or belongs to another restaurant.
+
+```json
+{
+  "detail": "No Producto matches the given query."
+}
+```
+
+---
+
+## Delete a Product
+
+Permanently removes a product. This action cannot be undone.
+
+**`DELETE /api/productos/<pk>/eliminar/`**
+
+### Path Parameters
+
+<ParamField path="pk" type="integer" required>
+  Primary key of the product to delete. Must belong to a category of the authenticated user's restaurant.
+</ParamField>
+
+### Example Request
+
+```bash
+curl -s -X DELETE https://gastromovil.online/api/productos/14/eliminar/ \
+  -H "Authorization: Bearer <access_token>"
+```
+
+### Responses
+
+**`200 OK`** — product deleted.
+
+```json
+{
+  "mensaje": "Eliminado"
+}
+```
+
+**`404 Not Found`** — product not found or owned by a different user.
+
+```json
+{
+  "detail": "No Producto matches the given query."
+}
+```
+
+<Warning>
+  Deleting a product is permanent. Any `DetallePedido` rows that reference the product may be affected depending on database cascade settings. Prefer setting `disponible=false` to hide a product from menus rather than deleting it.
+</Warning>

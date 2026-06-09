@@ -1,0 +1,151 @@
+---
+title: "Restaurant API: Retrieve and Update Restaurant Data"
+sidebarTitle: "Restaurants"
+description: "REST endpoints to fetch and update restaurant details. GET /api/restaurantes/<pk>/ returns restaurant info; PUT /api/restaurantes/<pk>/editar/ updates it."
+---
+
+The Restaurants API lets an authenticated restaurant owner read and update the core details of their establishment. Both endpoints are scoped to the requesting user — the server resolves the restaurant by primary key **and** verifies that `propietario == request.user`, so one owner can never read or modify another owner's restaurant. Restaurant images are stored on **Cloudinary**; the image field is managed separately from the core detail fields on the edit endpoint.
+
+<Note>
+  Both endpoints require authentication via JWT Bearer token or an active Django session. Requests that arrive without credentials receive `401 Unauthorized`. A valid token for a user who does not own the specified restaurant returns `404 Not Found`.
+</Note>
+
+---
+
+## Retrieve Restaurant Details
+
+Returns the core fields of a single restaurant identified by its primary key.
+
+**`GET /api/restaurantes/<pk>/`**
+
+### Path Parameters
+
+<ParamField path="pk" type="integer" required>
+  Primary key of the restaurant to retrieve. The authenticated user must be the owner of this restaurant.
+</ParamField>
+
+### Example Request
+
+```bash
+curl -s https://gastromovil.online/api/restaurantes/3/ \
+  -H "Authorization: Bearer <access_token>"
+```
+
+### Response
+
+**`200 OK`**
+
+<ResponseField name="id" type="integer">
+  Unique database identifier of the restaurant.
+</ResponseField>
+
+<ResponseField name="nombre" type="string">
+  Display name of the restaurant.
+</ResponseField>
+
+<ResponseField name="direccion" type="string">
+  Street address of the restaurant.
+</ResponseField>
+
+<ResponseField name="telefono" type="string">
+  Contact phone number (up to 15 characters).
+</ResponseField>
+
+<ResponseField name="activo" type="boolean">
+  Whether the restaurant is currently accepting orders. `true` means the restaurant appears in the public listing.
+</ResponseField>
+
+```json
+{
+  "id": 3,
+  "nombre": "Beer & Grill",
+  "direccion": "Calle 45 #23-10, Medellín",
+  "telefono": "3001234567",
+  "activo": true
+}
+```
+
+**`404 Not Found`** — restaurant does not exist or belongs to another user.
+
+```json
+{
+  "detail": "No Restaurante matches the given query."
+}
+```
+
+---
+
+## Update Restaurant Details
+
+Performs a partial update on a restaurant's core fields. Only the fields included in the request body are changed; omitted fields retain their current values.
+
+**`PUT /api/restaurantes/<pk>/editar/`**
+
+### Path Parameters
+
+<ParamField path="pk" type="integer" required>
+  Primary key of the restaurant to update. The authenticated user must be the owner.
+</ParamField>
+
+### Request Body
+
+All body fields are optional — send only what you want to change.
+
+<ParamField body="nombre" type="string">
+  New display name for the restaurant (max 200 characters).
+</ParamField>
+
+<ParamField body="direccion" type="string">
+  Updated street address (max 200 characters).
+</ParamField>
+
+<ParamField body="telefono" type="string">
+  Updated contact phone number (max 15 characters).
+</ParamField>
+
+<ParamField body="activo" type="boolean">
+  Set to `false` to take the restaurant offline and stop it appearing in the public restaurant listing.
+</ParamField>
+
+### Example Request
+
+```bash
+curl -s -X PUT https://gastromovil.online/api/restaurantes/3/editar/ \
+  -H "Authorization: Bearer <access_token>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "nombre": "Beer & Grill Premium",
+    "telefono": "3009876543",
+    "activo": true
+  }'
+```
+
+### Responses
+
+**`200 OK`** — fields updated successfully.
+
+```json
+{
+  "mensaje": "Guardado correctamente"
+}
+```
+
+**`404 Not Found`** — restaurant does not exist or belongs to another user.
+
+```json
+{
+  "detail": "No Restaurante matches the given query."
+}
+```
+
+**`401 Unauthorized`** — missing or expired token.
+
+```json
+{
+  "detail": "Authentication credentials were not provided."
+}
+```
+
+<Tip>
+  To update the restaurant's cover image (stored on Cloudinary), use a `multipart/form-data` request and include the `imagen` file field. The image must be a **PNG of exactly 400 × 250 px** with a transparent background, or the server will reject it with a validation error.
+</Tip>
