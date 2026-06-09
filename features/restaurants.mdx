@@ -1,7 +1,7 @@
 ---
-title: "Restaurant Management: Menus, Categories, and Products"
+title: "Restaurant Management: Menus, Categories, Products"
 sidebarTitle: "Restaurants"
-description: "Restaurant owners manage their menus through a dedicated panel, organizing products into categories with Cloudinary-hosted images and per-product availability toggles."
+description: "Restaurant owners manage menus through a dedicated panel, organizing products into categories with Cloudinary-hosted images and availability toggles."
 ---
 
 Every restaurant in GastroMóvil is owned by a single `Usuario` with `rol='restaurante'`. A matching `Restaurante` record is created automatically the moment that user is registered. From there, the owner uses a JavaScript-powered panel at `/panel-restaurante/` to build their menu by creating categories, adding products to each category, and toggling product availability — all without leaving the page. Images for both the restaurant banner and individual products are stored on Cloudinary.
@@ -153,7 +153,7 @@ def pagina_restaurante(request, pk):
 
 ## How Menus Are Structured
 
-```
+```text
 Restaurante
 └── Categoria  (e.g. "Hamburguesas")
     └── Producto  (e.g. "Smash Burger - $18,000")

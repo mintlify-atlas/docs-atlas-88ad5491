@@ -1,7 +1,7 @@
 ---
-title: "Real-Time Delivery Tracking with WebSockets"
+title: "Real-Time Delivery Tracking via WebSockets in GastroMóvil"
 sidebarTitle: "Delivery Tracking"
-description: "GastroMóvil uses Django Channels WebSockets to stream live GPS coordinates from delivery drivers to customers, with automatic order assignment when a driver is available."
+description: "Django Channels streams live GPS coordinates from drivers to customers, and a post_save signal broadcasts to available drivers when an order is accepted."
 ---
 
 Once a restaurant marks an order as `enviado`, GastroMóvil's delivery system takes over. An available driver receives an instant WebSocket notification, accepts the pickup, and then begins sharing their GPS location in real time. Customers watch the driver's position update live on a Google Maps embed at the tracking page — all without polling.
@@ -74,7 +74,7 @@ The live tracking system uses two separate WebSocket consumers that share the sa
   <Step title="Driver Connects">
     The driver's browser opens a WebSocket connection to:
 
-    ```
+    ```text
     ws://<host>/ws/ubicacion/<repartidor_id>/
     ```
 
@@ -184,23 +184,7 @@ A driver joins the `repartidores_disponibles` group automatically at connection 
 
 ## Automatic Order Assignment
 
-When the restaurant sets an order's state to `'enviado'` via the panel API, the view queries for the first available driver and sends a `pedido_disponible` event directly to their private channel:
-
-```python
-repartidor = Repartidor.objects.filter(estado='disponible', activo=True).first()
-if repartidor:
-    async_to_sync(channel_layer.group_send)(
-        f'repartidor_{repartidor.usuario.id}',
-        {
-            'type':        'pedido_disponible',
-            'pedido_id':   pedido.id,
-            'restaurante': pedido.restaurante.nombre,
-            'direccion':   str(pedido.direccion_entrega),
-        }
-    )
-```
-
-The `post_save` signal on `Pedido` additionally broadcasts to the `repartidores_disponibles` group when an order is first accepted by the restaurant:
+When the restaurant accepts an order (sets `estado` to `'aceptado'`), a `post_save` signal on `Pedido` broadcasts a `pedido_disponible` event to the shared `repartidores_disponibles` channel group. Every driver whose `RepartidorConsumer` joined that group at connection time receives the notification:
 
 ```python
 @receiver(post_save, sender=Pedido)
@@ -210,10 +194,10 @@ def notificar_cambio_pedido(sender, instance, created, **kwargs):
         async_to_sync(channel_layer.group_send)(
             "repartidores_disponibles",
             {
-                "type":       "pedido_disponible",
-                "pedido_id":  instance.id,
+                "type":        "pedido_disponible",
+                "pedido_id":   instance.id,
                 "restaurante": instance.restaurante.nombre,
-                "direccion":  str(instance.direccion_entrega),
+                "direccion":   str(instance.direccion_entrega),
             }
         )
 ```
@@ -224,8 +208,8 @@ def notificar_cambio_pedido(sender, instance, created, **kwargs):
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| `POST` | `/repartidores/aceptar/<pk>/` | Accept a delivery — sets order `estado` to `en_camino` and assigns `repartidor` to the logged-in user |
-| `POST` | `/repartidores/marcar-entregado/<pk>/` | Mark the order delivered — sets `estado` to `entregado` |
+| `POST` | `/pedidos/<pk>/aceptar-entrega/` | Accept a delivery — sets order `estado` to `en_camino` and assigns `repartidor` to the logged-in user |
+| `POST` | `/pedidos/<pk>/marcar-entregado/` | Mark the order delivered — sets `estado` to `entregado` |
 
 Both endpoints validate that the order is in the correct state and that the requesting user matches the assigned driver before making any changes.
 

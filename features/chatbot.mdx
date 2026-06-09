@@ -1,7 +1,7 @@
 ---
-title: "AI Menu Chatbot Powered by Groq and LangChain"
+title: "AI Menu Chatbot Powered by Groq LangChain in GastroMóvil"
 sidebarTitle: "AI Chatbot"
-description: "GastroMóvil includes an AI chatbot using LangChain and Groq's Llama 3.3 70B model to answer menu questions, filter by category or restaurant, and recommend random dishes."
+description: "LangChain and Groq's Llama 3.3 70B model power a chatbot that answers menu questions, filters by category or restaurant, and recommends random dishes."
 ---
 
 GastroMóvil ships an AI-powered menu assistant that lets customers ask natural-language questions about available dishes, filter by restaurant or category, and request a surprise recommendation. The chatbot is backed by LangChain's `ChatGroq` integration pointing at Groq's **Llama 3.3 70B Versatile** model. On each request the backend fetches all available products from the database, formats them into a structured prompt context, and forwards the conversation — including the last six exchanges — to the model.
@@ -10,7 +10,7 @@ GastroMóvil ships an AI-powered menu assistant that lets customers ask natural-
 
 ## Architecture Overview
 
-```
+```text
 Browser / Client
       │
       │  POST /api/chatbot/

@@ -1,7 +1,7 @@
 ---
-title: "Shopping Cart and Order Lifecycle in GastroMóvil"
+title: "Shopping Cart and Order Lifecycle in GastroMóvil App"
 sidebarTitle: "Ordering"
-description: "Clients add products to a session-based cart, confirm orders with delivery address and payment method, and receive real-time status updates via WebSocket notifications."
+description: "Clients add products to a session-based cart, confirm with address and payment method, and get real-time order updates via Django Channels WebSockets."
 ---
 
 GastroMóvil's ordering flow is built on a lightweight session-based cart that requires no database writes until the customer confirms their purchase. When the order is placed, the system geocodes the delivery address, persists every order line, notifies the restaurant over WebSocket, and then tracks the order through a strict state machine until the driver marks it delivered.
@@ -41,9 +41,7 @@ self.carrito[pid] = {
 | Method | Signature | Description |
 |--------|-----------|-------------|
 | `agregar` | `agregar(producto, cantidad=1)` | Add one or more units of a product |
-| `restar` | `restar(producto_id)` | Decrement quantity by 1; removes item if it reaches 0 |
-| `eliminar` | `eliminar(producto_id)` | Remove item entirely regardless of quantity |
-| `vaciar` / `limpiar` | `vaciar()` / `limpiar()` | Clear the entire cart |
+| `limpiar` | `limpiar()` | Clear the entire cart |
 | `total` | `total()` | Return the subtotal (sum of `precio × cantidad` for all items) as a float |
 | `items` | `items()` | Return an iterable of all cart item dictionaries |
 | `restaurante_id` | `restaurante_id()` | Return the `restaurante_id` of the first item in the cart |
@@ -54,7 +52,7 @@ The cart does not prevent a customer from adding products from different restaur
 
 ### Cart Endpoints
 
-```
+```text
 GET  /carrito/                        — render the cart page
 POST /carrito/agregar/<producto_id>/  — add a product (login required)
 POST /carrito/restar/<producto_id>/   — decrement quantity
@@ -171,7 +169,7 @@ class DetallePedido(models.Model):
 
 An order moves through the following lifecycle. Only the restaurant can advance states from `pendiente` through `enviado`; a customer can cancel from `pendiente` or `aceptado`.
 
-```
+```text
                 ┌──────────────────────────────────────────────────────┐
                 │                                                      │
   [placed]      ▼                                                      │
@@ -221,28 +219,30 @@ GastroMóvil uses Django Channels to push real-time notifications at two points 
     }
     ```
   </Step>
-  <Step title="Enviado → Notify Available Driver">
-    When the state is set to `'enviado'`, the system finds the first `Repartidor` with `estado='disponible'` and sends a `pedido_disponible` event directly to that driver's private channel (`repartidor_{id}`):
+  <Step title="Aceptado → Notify Available Drivers">
+    When an order reaches the `'aceptado'` state, a `post_save` signal on `Pedido` broadcasts a `pedido_disponible` event to the shared `repartidores_disponibles` channel group so every connected driver with `estado='disponible'` receives it:
 
     ```python
-    repartidor = Repartidor.objects.filter(estado='disponible', activo=True).first()
-    if repartidor:
-        async_to_sync(channel_layer.group_send)(
-            f'repartidor_{repartidor.usuario.id}',
-            {
-                'type':        'pedido_disponible',
-                'pedido_id':   pedido.id,
-                'restaurante': pedido.restaurante.nombre,
-                'direccion':   str(pedido.direccion_entrega),
-            }
-        )
+    @receiver(post_save, sender=Pedido)
+    def notificar_cambio_pedido(sender, instance, created, **kwargs):
+        ...
+        elif instance.estado == 'aceptado':
+            async_to_sync(channel_layer.group_send)(
+                "repartidores_disponibles",
+                {
+                    "type":        "pedido_disponible",
+                    "pedido_id":   instance.id,
+                    "restaurante": instance.restaurante.nombre,
+                    "direccion":   str(instance.direccion_entrega),
+                }
+            )
     ```
   </Step>
 </Steps>
 
 The `PedidoConsumer` (`pedidos/consumers.py`) implements the WebSocket handler. Clients connect using a generic group pattern:
 
-```
+```text
 ws://<host>/ws/pedidos/<tipo>/<sala_id>/
 ```
 
@@ -255,6 +255,6 @@ Where `tipo` is either `restaurante` or `cliente` and `sala_id` is the correspon
 | URL | Description |
 |-----|-------------|
 | `/mispedidos/` | Lists all orders placed by the logged-in customer, ordered by most recent date. |
-| `/pedidos/<pk>/detalle/` | Shows a single order with its full `DetallePedido` breakdown and current status. |
+| `/pedidos/<pk>/` | Shows a single order with its full `DetallePedido` breakdown and current status. |
 
 Customers can cancel orders that are still in `pendiente` or `aceptado` state. Once preparation begins (`preparando`), cancellation is no longer available.

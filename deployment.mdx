@@ -1,5 +1,5 @@
 ---
-title: "Deploy GastroMóvil to Railway with Daphne"
+title: "Deploy GastroMóvil to Railway with Daphne and ASGI"
 sidebarTitle: "Deployment"
 description: "Deploy GastroMóvil on Railway using Nixpacks, Daphne ASGI server, a MySQL database, Cloudinary for media, and Resend for transactional email."
 ---
@@ -63,6 +63,9 @@ USE_DB_SSL=True
 # Email (SMTP via Gmail — password recovery)
 EMAIL_HOST_PASSWORD=your_gmail_app_password
 
+# Contact form email password
+CONTACTO_EMAIL_PASSWORD=your_contact_email_password
+
 # Resend (transactional email API)
 RESEND_API_KEY=re_xxxxxxxxxxxxxxxxxxxx
 
@@ -70,9 +73,6 @@ RESEND_API_KEY=re_xxxxxxxxxxxxxxxxxxxx
 CLOUDINARY_CLOUD_NAME=your_cloud_name
 CLOUDINARY_API_KEY=your_cloudinary_api_key
 CLOUDINARY_API_SECRET=your_cloudinary_api_secret
-
-# Google OAuth (django-allauth)
-GOOGLE_API_KEY=your_google_oauth_client_id
 
 # Groq (LangChain AI chatbot)
 GROQ_API_KEY=gsk_xxxxxxxxxxxxxxxxxxxx

@@ -147,5 +147,5 @@ curl -s -X PUT https://gastromovil.online/api/restaurantes/3/editar/ \
 ```
 
 <Tip>
-  To update the restaurant's cover image (stored on Cloudinary), use a `multipart/form-data` request and include the `imagen` file field. The image must be a **PNG of exactly 400 × 250 px** with a transparent background, or the server will reject it with a validation error.
+  The `restaurante_editar_api` endpoint accepts `nombre`, `direccion`, `telefono`, and `activo`. Restaurant image management is handled separately through the admin panel and Cloudinary; the image field is not accepted by this endpoint.
 </Tip>

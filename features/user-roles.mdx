@@ -1,7 +1,7 @@
 ---
-title: "User Roles and Authentication in GastroMóvil"
+title: "User Roles and Authentication in GastroMóvil (Django)"
 sidebarTitle: "User Roles"
-description: "GastroMóvil uses a custom Django user model with three roles: cliente, restaurante, and repartidor — each with dedicated dashboards and permissions."
+description: "GastroMóvil's custom Usuario model adds a rol field and email-based login, automatically routing each of the three roles to its own dashboard."
 ---
 
 GastroMóvil replaces Django's built-in `User` model with a custom `Usuario` model that adds a `rol` field, a unique `email` field used for authentication, and an optional `telefono` field. Every registered account belongs to one of three roles — `cliente`, `restaurante`, or `repartidor` — and the application automatically enforces different permissions, redirects, and side-effects based on that role.
@@ -223,4 +223,4 @@ class Calificacion(models.Model):
     fecha      = models.DateTimeField(auto_now_add=True)
 ```
 
-Each order can only be rated once (`OneToOneField`). Comments containing any of a curated list of Spanish profanity words are rejected before saving.
+Each order can only be rated once (`OneToOneField`).

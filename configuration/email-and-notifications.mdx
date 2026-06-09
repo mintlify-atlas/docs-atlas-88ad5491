@@ -162,18 +162,25 @@ html = get_email_html(
 The `contacto` app sends outbound mail through a custom `SSLEmailBackend` that wraps Django's built-in SMTP backend. The backend opens a plain SMTP connection on port 465, upgrades it to TLS via `STARTTLS`, and authenticates with the configured Gmail credentials.
 
 ```python
-# gastromovil/email_backend.py
-class UnverifiedSSLEmailBackend(EmailBackend):
+# usuarios/backends.py
+class SSLEmailBackend(SMTPEmailBackend):
     def open(self):
-        context = ssl.create_default_context(cafile=certifi.where())
-        self.connection = smtplib.SMTP(self.host, self.port, timeout=self.timeout)
-        self.connection.ehlo()
-        if self.use_tls:
-            self.connection.starttls(context=context)
+        if self.connection:
+            return False
+        try:
+            self.connection = smtplib.SMTP(self.host, self.port, timeout=self.timeout)
             self.connection.ehlo()
-        if self.username and self.password:
-            self.connection.login(self.username, self.password)
-        return True
+            if self.use_tls:
+                ctx = ssl.create_default_context(cafile=certifi.where())
+                self.connection.starttls(context=ctx)
+                self.connection.ehlo()
+            if self.username and self.password:
+                self.connection.login(self.username, self.password)
+            return True
+        except Exception:
+            if not self.fail_silently:
+                raise
+            return False
 ```
 
 Settings that power this backend:
@@ -187,7 +194,7 @@ EMAIL_USE_SSL  = False
 EMAIL_HOST_USER     = 'johanapalacio763@gmail.com'
 EMAIL_HOST_PASSWORD = config('EMAIL_HOST_PASSWORD')
 
-CONTATO_EMAIL            = 'ospinacadenaoscar@gmail.com'
+CONTACTO_EMAIL           = 'ospinacadenaoscar@gmail.com'
 CONTACTO_EMAIL_PASSWORD  = config('CONTACTO_EMAIL_PASSWORD')
 ```
 

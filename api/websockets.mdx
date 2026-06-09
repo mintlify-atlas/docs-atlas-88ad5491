@@ -1,7 +1,7 @@
 ---
 title: "WebSocket Channels: Real-Time Orders and Location"
 sidebarTitle: "WebSockets"
-description: "GastroMóvil exposes two WebSocket channels via Django Channels: order status notifications for clients and restaurants, and live GPS location streaming for delivery tracking."
+description: "GastroMóvil uses Django Channels for real-time order notifications, driver delivery alerts, and GPS location streaming — no polling required."
 ---
 
 GastroMóvil replaces polling with persistent WebSocket connections for every time-sensitive interaction. Restaurants receive incoming orders the moment they are placed, customers watch their order status change in real time, and delivery drivers stream GPS coordinates directly to the customer's map view — all without a single HTTP refresh. This page documents each channel's URL pattern, message contract, and lifecycle.
@@ -52,7 +52,10 @@ The full list of registered WebSocket URL patterns (in match order) is:
 | `ws/pedidos/<tipo>/<sala_id>/` | `PedidoConsumer` | `pedidos/routing.py` |
 | `ws/repartidor/<repartidor_id>/` | `RepartidorConsumer` | `pedidos/routing.py` |
 | `ws/ubicacion/<repartidor_id>/` | `UbicacionConsumer` | `repartidores/routing.py` |
-| `ws/repartidor/<repartidor_id>/` | `RepartidorConsumer` | `repartidores/routing.py` |
+
+<Note>
+  `repartidores/routing.py` also declares a `ws/repartidor/<repartidor_id>/` pattern that maps to `RepartidorConsumer`, but because `pedidos.routing.websocket_urlpatterns` is prepended first in `asgi.py`, the `pedidos/routing.py` entry matches all `ws/repartidor/` connections. The entry in `repartidores/routing.py` is never reached.
+</Note>
 
 ---
 
@@ -209,12 +212,12 @@ async def connect(self):
     wsRestaurante.onmessage = (event) => {
       const data = JSON.parse(event.data);
 
-      if (data.type === 'nuevo_pedido') {
+      if (data.tipo === 'nuevo_pedido') {
         console.log(`New order #${data.pedido_id} from ${data.cliente}`);
         showOrderAlert(data);
       }
 
-      if (data.type === 'notificacion_pedido') {
+      if (data.tipo === 'notificacion_pedido') {
         console.log(data.mensaje);
       }
     };
@@ -296,11 +299,11 @@ async def connect(self):
     wsRepartidor.onmessage = (event) => {
       const data = JSON.parse(event.data);
 
-      if (data.type === 'pedido_disponible') {
+      if (data.tipo === 'pedido_disponible') {
         showAvailableOrderBanner(data);
       }
 
-      if (data.type === 'notificacion_pedido') {
+      if (data.tipo === 'pedido_listo') {
         showAssignmentNotification(data);
       }
     };
@@ -318,13 +321,12 @@ All payloads are JSON objects sent over the WebSocket text frame.
 
 <Tabs>
   <Tab title="nuevo_pedido">
-    Sent when a customer places a new order.
+    Sent when a customer places a new order. This message is delivered via the `notificacion_pedido` channel layer event, so the wire payload is the contents of `event['data']` — it contains `"tipo"` (not `"type"`).
 
     ```json
     {
-      "type": "nuevo_pedido",
       "tipo": "nuevo_pedido",
-      "mensaje": "Nuevo pedido recibido",
+      "mensaje": "🍽️ ¡Nuevo pedido #101!",
       "pedido_id": 101,
       "cliente": "Ana García",
       "total": "25.50",
@@ -334,7 +336,7 @@ All payloads are JSON objects sent over the WebSocket text frame.
 
     | Field | Type | Description |
     |---|---|---|
-    | `type` | string | Channel layer routing key — always `"nuevo_pedido"` |
+    | `tipo` | string | Event category — always `"nuevo_pedido"` |
     | `pedido_id` | integer | Primary key of the new order |
     | `cliente` | string | Display name of the customer |
     | `total` | string | Order total as a decimal string |
@@ -363,50 +365,30 @@ All payloads are JSON objects sent over the WebSocket text frame.
 
 <Tabs>
   <Tab title="cambio_estado">
-    Sent whenever the order's status is updated (e.g. accepted, preparing, in transit).
+    Sent whenever the order's status is updated. The `estado` value is always one of the valid `Pedido.ESTADOS` codes: `pendiente`, `aceptado`, `preparando`, `enviado`, `entregado`, or `cancelado`.
 
     ```json
     {
       "tipo": "cambio_estado",
-      "mensaje": "Tu pedido está en camino",
+      "mensaje": "🛵 ¡Tu pedido está en camino!",
       "pedido_id": 101,
-      "estado": "en_camino"
+      "estado": "enviado"
     }
     ```
 
     | Field | Type | Description |
     |---|---|---|
     | `pedido_id` | integer | Order primary key |
-    | `estado` | string | New order status value |
+    | `estado` | string | New order status — one of `pendiente`, `aceptado`, `preparando`, `enviado`, `entregado`, `cancelado` |
     | `mensaje` | string | Human-readable description of the change |
-  </Tab>
-  <Tab title="pedido_listo">
-    Sent when the restaurant marks the order as ready for pickup by a driver.
-
-    ```json
-    {
-      "tipo": "pedido_listo",
-      "mensaje": "Tu pedido está listo para ser recogido",
-      "pedido_id": 101,
-      "restaurante": "Pizzería Roma",
-      "direccion_restaurante": "Calle 5 #12-34, Neiva",
-      "direccion_entrega": "Carrera 8 #20-10, Neiva"
-    }
-    ```
-
-    | Field | Type | Description |
-    |---|---|---|
-    | `restaurante` | string | Restaurant display name |
-    | `direccion_restaurante` | string | Pickup address |
-    | `direccion_entrega` | string | Customer delivery address |
   </Tab>
 </Tabs>
 
-### Events received by available drivers (`repartidores_disponibles` group)
+### Events received by drivers (`repartidor_{id}` group)
 
 <Tabs>
   <Tab title="pedido_disponible">
-    Broadcast to all available drivers when a restaurant confirms an order is ready for delivery.
+    Sent to a specific available driver's private group (`repartidor_{repartidor.usuario.id}`) when the restaurant moves an order to `enviado` via the API endpoint. The `pedido_disponible` channel layer type is forwarded as the entire event, so `type` and `tipo` both appear in the wire payload.
 
     ```json
     {
@@ -423,6 +405,26 @@ All payloads are JSON objects sent over the WebSocket text frame.
     | `pedido_id` | integer | Order to be claimed |
     | `restaurante` | string | Origin restaurant name |
     | `direccion` | string | Customer delivery address |
+  </Tab>
+  <Tab title="pedido_listo">
+    Sent to a driver's private group when the restaurant marks an order as ready for pickup via the web UI. Delivered via the `notificacion_pedido` channel layer type, so the wire payload is the contents of `event['data']`.
+
+    ```json
+    {
+      "tipo": "pedido_listo",
+      "mensaje": "🛵 ¡Pedido #101 listo para recoger!",
+      "pedido_id": 101,
+      "restaurante": "Pizzería Roma",
+      "direccion_restaurante": "Calle 5 #12-34, Neiva",
+      "direccion_entrega": "Carrera 8 #20-10, Neiva"
+    }
+    ```
+
+    | Field | Type | Description |
+    |---|---|---|
+    | `restaurante` | string | Restaurant display name |
+    | `direccion_restaurante` | string | Pickup address at the restaurant |
+    | `direccion_entrega` | string | Customer delivery address |
   </Tab>
 </Tabs>
 

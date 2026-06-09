@@ -1,5 +1,5 @@
 ---
-title: "Get GastroMóvil Running Locally in 10 Minutes"
+title: "Get GastroMóvil Running Locally in Under 10 Minutes"
 sidebarTitle: "Quickstart"
 description: "Clone GastroMóvil, configure environment variables, install dependencies, run migrations, and start the Daphne ASGI server for local development."
 ---
@@ -57,7 +57,7 @@ Before you begin, make sure you have the following available on your machine:
     pip install -r requirements.txt
     ```
 
-    This installs Django 6.0, Daphne 4.2, Django Channels 4.3, Django REST Framework 3.17, SimpleJWT 5.5, LangChain-Groq 1.1, django-allauth 65.15, PyMySQL 1.1, cloudinary, django-cloudinary-storage, WhiteNoise 6.12, django-tailwind 4.4, Resend 2.30, and all their transitive dependencies.
+    This installs Django 6.0.3, Daphne 4.2.1, Django Channels 4.3.2, Django REST Framework 3.17.0, SimpleJWT 5.5.1, LangChain-Groq 1.1.2, django-allauth 65.15.1, PyMySQL 1.1.2, cloudinary, django-cloudinary-storage, WhiteNoise 6.12.0, django-tailwind 4.4.2, Resend 2.30.1, and all their transitive dependencies.
   </Step>
 
   <Step title="Create a .env file">
@@ -78,6 +78,9 @@ Before you begin, make sure you have the following available on your machine:
     # Email (SMTP via Gmail — used for password recovery)
     EMAIL_HOST_PASSWORD=your_gmail_app_password
 
+    # Contact form email password
+    CONTACTO_EMAIL_PASSWORD=your_contact_email_password
+
     # Resend (transactional email API)
     RESEND_API_KEY=re_xxxxxxxxxxxxxxxxxxxx
 
@@ -85,9 +88,6 @@ Before you begin, make sure you have the following available on your machine:
     CLOUDINARY_CLOUD_NAME=your_cloud_name
     CLOUDINARY_API_KEY=your_cloudinary_api_key
     CLOUDINARY_API_SECRET=your_cloudinary_api_secret
-
-    # Google OAuth (django-allauth)
-    GOOGLE_API_KEY=your_google_oauth_client_id
 
     # Groq (LangChain AI chatbot)
     GROQ_API_KEY=gsk_xxxxxxxxxxxxxxxxxxxx
